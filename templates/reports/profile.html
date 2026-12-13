@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+
+{% block title %}Profile | gbug{% endblock %}
+
+{% block content %}
+<div class="container-narrow">
+    <div class="page-head">
+        <div>
+            <div class="report-crumbs">
+                <a href="{% url 'reports:dashboard' %}" class="crumb-back">
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M10 3.5L5.5 8L10 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <span>All Bugs</span>
+                </a>
+            </div>
+            <h1>Profile</h1>
+        </div>
+    </div>
+
+    <div class="profile-stack">
+        <!-- Account Details -->
+        <section class="surface settings-card" aria-label="Account Details">
+            <div class="settings-card-head">
+                <h2>Account</h2>
+            </div>
+
+            <div class="kv-list">
+                <div class="kv-row">
+                    <div class="kv-label">Username</div>
+                    <div class="kv-value">{{ user.username }}</div>
+                </div>
+                <div class="kv-row">
+                    <div class="kv-label">Email</div>
+                    <div class="kv-value">{% if user.email %}{{ user.email }}{% else %}<span class="muted">&mdash;</span>{% endif %}</div>
+                </div>
+                <div class="kv-row">
+                    <div class="kv-label">Role</div>
+                    <div class="kv-value">
+                        <span class="inline-value">{% if user.is_superuser %}<span class="admin-badge">Admin</span>{% else %}<span class="badge badge-neutral">Member</span>{% endif %}</span>
+                    </div>
+                </div>
+                <div class="kv-row">
+                    <div class="kv-label">Joined</div>
+                    <div class="kv-value tabular-nums">{{ user.date_joined|date:"Y-m-d H:i" }} UTC</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Avatar Upload -->
+        <section class="surface settings-card" aria-label="Profile Photo">
+            <div class="settings-card-head">
+                <h2>Avatar</h2>
+                <span class="muted small-text">JPG, PNG, WebP &middot; Max 2 MB</span>
+            </div>
+
+            <div class="profile-avatar-body">
+                {% if avatar_error %}
+                <div class="alert alert-danger" role="alert">{{ avatar_error }}</div>
+                {% endif %}
+
+                <div class="profile-avatar-row">
+                    <div id="profile-avatar-preview" class="profile-avatar-circle">
+                        {% if nav_avatar_url %}
+                        <img src="{{ nav_avatar_url }}" alt="{{ user.username }} avatar" class="avatar-img">
+                        {% else %}
+                        <span class="avatar-initials avatar-initials-lg" aria-hidden="true">{{ nav_user_initials }}</span>
+                        {% endif %}
+                    </div>
+                    <div class="profile-avatar-info">
+                        <div class="profile-avatar-name">{{ user.username }}</div>
+                    </div>
+                </div>
+
+                <form
+                    method="post"
+                    action="{% url 'reports:profile_avatar_upload' %}"
+                    enctype="multipart/form-data"
+                    class="stack-form"
+                >
+                    {% csrf_token %}
+                    <div class="field">
+                        <label for="id_avatar">Profile Photo</label>
+                        <input
+                            id="id_avatar"
+                            type="file"
+                            name="avatar"
+                            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                            class="file-input"
+                            data-avatar-preview="profile-avatar-preview"
+                            required
+                        >
+                    </div>
+                    <div class="profile-avatar-actions">
+                        <button type="submit" class="btn btn-primary btn-sm">Upload Photo</button>
+                    </div>
+                </form>
+
+                {% if profile.avatar %}
+                <form
+                    method="post"
+                    action="{% url 'reports:profile_avatar_remove' %}"
+                    class="inline-form"
+                    data-confirm="Remove your profile photo?"
+                >
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger-ghost btn-sm">Remove Photo</button>
+                </form>
+                {% endif %}
+            </div>
+        </section>
+    </div>
+</div>
+{% endblock %}

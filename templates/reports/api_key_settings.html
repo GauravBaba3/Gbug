@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+
+{% block title %}Settings | gbug{% endblock %}
+
+{% block content %}
+<div class="container-narrow">
+    <div class="page-head">
+        <div>
+            <div class="report-crumbs">
+                <a href="{% url 'reports:dashboard' %}" class="crumb-back">
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M10 3.5L5.5 8L10 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <span>All Bugs</span>
+                </a>
+            </div>
+            <h1>Settings</h1>
+        </div>
+    </div>
+
+    <section class="surface settings-panel">
+        <div class="settings-tabs" role="tablist" aria-label="Settings sections">
+            <button
+                type="button"
+                id="tab-btn-api-key"
+                class="settings-tab is-active"
+                role="tab"
+                aria-selected="true"
+                aria-controls="settings-tab-api-key"
+                data-settings-tab="settings-tab-api-key"
+            >API Key</button>
+            <button
+                type="button"
+                id="tab-btn-extension"
+                class="settings-tab"
+                role="tab"
+                aria-selected="false"
+                aria-controls="settings-tab-extension"
+                data-settings-tab="settings-tab-extension"
+            >Chrome Extension</button>
+        </div>
+
+        <!-- Tab 1: API Key -->
+        <div
+            id="settings-tab-api-key"
+            class="settings-tabpanel is-active"
+            role="tabpanel"
+            aria-labelledby="tab-btn-api-key"
+        >
+            {% if revealed_raw_key %}
+            <div class="key-reveal-box" role="status">
+                <div class="key-reveal-warn">Copy this key now. It will never be shown again.</div>
+                <div class="key-reveal-row">
+                    <code id="revealed-api-key" class="mono key-reveal-token">{{ revealed_raw_key }}</code>
+                    <button
+                        type="button"
+                        class="btn btn-primary btn-sm"
+                        data-copy-text="{{ revealed_raw_key }}"
+                    >Copy Key</button>
+                </div>
+            </div>
+            {% endif %}
+
+            {% if api_key %}
+            <div class="kv-list">
+                <div class="kv-row">
+                    <div class="kv-label">Name</div>
+                    <div class="kv-value">{{ api_key.name }}</div>
+                </div>
+                <div class="kv-row">
+                    <div class="kv-label">Key Prefix</div>
+                    <div class="kv-value">
+                        <span class="inline-value"><span>{{ api_key.key_prefix }}...</span>{% if api_key.is_expired %}<span class="badge badge-error">Expired</span>{% else %}<span class="badge badge-success">Active</span>{% endif %}</span>
+                    </div>
+                </div>
+                <div class="kv-row">
+                    <div class="kv-label">Created</div>
+                    <div class="kv-value tabular-nums">{{ api_key.created_at|date:"Y-m-d H:i" }} UTC</div>
+                </div>
+                <div class="kv-row">
+                    <div class="kv-label">Expires</div>
+                    <div class="kv-value tabular-nums">{% if api_key.expires_at %}{{ api_key.expires_at|date:"Y-m-d H:i" }} UTC{% else %}Never{% endif %}</div>
+                </div>
+                <div class="kv-row">
+                    <div class="kv-label">Last Used</div>
+                    <div class="kv-value tabular-nums">{% if api_key.last_used_at %}{{ api_key.last_used_at|date:"Y-m-d H:i" }} UTC{% else %}<span class="muted">Never</span>{% endif %}</div>
+                </div>
+                <div class="kv-row">
+                    <div class="kv-label">Last IP</div>
+                    <div class="kv-value">{% if api_key.last_used_ip %}{{ api_key.last_used_ip }}{% else %}<span class="muted">&mdash;</span>{% endif %}</div>
+                </div>
+            </div>
+
+            <div class="settings-actions-bar">
+                <form method="post" action="{% url 'reports:api_key_rename' %}" class="rename-key-form">
+                    {% csrf_token %}
+                    <label for="id_key_name" class="sr-only">Key Name</label>
+                    <input
+                        id="id_key_name"
+                        type="text"
+                        name="name"
+                        maxlength="100"
+                        value="{{ api_key.name }}"
+                        placeholder="My Chrome Extension"
+                        required
+                    >
+                    <button type="submit" class="btn btn-secondary btn-sm">Rename</button>
+                </form>
+
+                <div class="key-danger-actions">
+                    <form
+                        method="post"
+                        action="{% url 'reports:api_key_regenerate' %}"
+                        class="inline-form"
+                        data-confirm="Regenerate API key? Your current key will stop working immediately."
+                    >
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-secondary btn-sm">Regenerate</button>
+                    </form>
+
+                    <form
+                        method="post"
+                        action="{% url 'reports:api_key_revoke' %}"
+                        class="inline-form"
+                        data-confirm="Revoke API key? Any connected Chrome Extension will lose access."
+                    >
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-danger-ghost btn-sm">Revoke</button>
+                    </form>
+                </div>
+            </div>
+
+            {% else %}
+            <div class="key-empty">
+                <p class="muted">No active API key. Keys expire after {{ expiry_days }} days.</p>
+                <form method="post" action="{% url 'reports:api_key_generate' %}" class="rename-key-form">
+                    {% csrf_token %}
+                    <label for="id_new_key_name" class="sr-only">Key Name</label>
+                    <input
+                        id="id_new_key_name"
+                        type="text"
+                        name="name"
+                        maxlength="100"
+                        placeholder="My Chrome Extension"
+                    >
+                    <button type="submit" class="btn btn-primary btn-sm">Generate API Key</button>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Tab 2: Chrome Extension -->
+        <div
+            id="settings-tab-extension"
+            class="settings-tabpanel"
+            role="tabpanel"
+            aria-labelledby="tab-btn-extension"
+            hidden
+        >
+            <div class="kv-list">
+                <div class="kv-row">
+                    <div class="kv-label">Account</div>
+                    <div class="kv-value">{{ user.username }}</div>
+                </div>
+                <div class="kv-row">
+                    <div class="kv-label">Server URL</div>
+                    <div class="kv-value">
+                        <span class="inline-value"><code class="mono">{{ server_url }}</code><button type="button" class="btn btn-ghost btn-sm" data-copy-text="{{ server_url }}">Copy</button></span>
+                    </div>
+                </div>
+                <div class="kv-row">
+                    <div class="kv-label">Endpoint</div>
+                    <div class="kv-value">POST /api/upload/</div>
+                </div>
+                <div class="kv-row">
+                    <div class="kv-label">Expiry</div>
+                    <div class="kv-value tabular-nums">{{ expiry_days }} days</div>
+                </div>
+            </div>
+
+            <div class="ext-guide">
+                <div class="ext-guide-title">Connect the Chrome Extension</div>
+                <ol class="ext-steps">
+                    <li>Install the official <strong>gbug</strong> extension from the <a href="https://chromewebstore.google.com/detail/gbug/enhbmapedofhcikfblfofbeglicmiahe" target="_blank" rel="noopener noreferrer">Chrome Web Store</a>.</li>
+                    <li>In your server <code>.env</code>, set <code>CORS_ALLOWED_ORIGINS=chrome-extension://enhbmapedofhcikfblfofbeglicmiahe</code> and restart the server.</li>
+                    <li>Open the <strong>gbug</strong> extension, enter your Server URL above and your Personal API Key, and click Save Settings.</li>
+                </ol>
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}

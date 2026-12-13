@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Add Bug | gbug{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <div>
+        <div class="report-crumbs">
+            <a href="{% url 'reports:dashboard' %}" class="crumb-back">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M10 3.5L5.5 8L10 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>All Bugs</span>
+            </a>
+        </div>
+        <h1>Add Bug</h1>
+    </div>
+
+    <div class="page-head-controls">
+        <button type="button" id="fill-sample-btn" class="btn btn-secondary">
+            Load Sample Data
+        </button>
+    </div>
+</div>
+
+<div class="surface form-surface">
+    <div
+        id="form-error-banner"
+        class="alert alert-danger"
+        role="alert"
+        {% if not error_message %}hidden{% endif %}
+    >{{ error_message|default:"" }}</div>
+
+    <form id="new-bug-form" method="post" action="{% url 'reports:new_report' %}" enctype="multipart/form-data" class="stack-form">
+        {% csrf_token %}
+
+        <div class="form-grid">
+            <div class="field">
+                <label for="id_title">Bug Title <span class="required-mark">*</span></label>
+                <input
+                    id="id_title"
+                    type="text"
+                    name="title"
+                    maxlength="255"
+                    value="{{ form_data.title }}"
+                    placeholder="Checkout submit fails with 500 error"
+                    required
+                >
+                <div class="field-error" data-error-for="title"></div>
+            </div>
+
+            <div class="field">
+                <label for="id_page_url">Page URL</label>
+                <input
+                    id="id_page_url"
+                    type="url"
+                    name="page_url"
+                    maxlength="2000"
+                    value="{{ form_data.page_url }}"
+                    placeholder="https://app.example.com/checkout"
+                >
+                <div class="field-error" data-error-for="page_url"></div>
+            </div>
+        </div>
+
+        <div class="form-grid-3">
+            <div class="field">
+                <label for="id_priority">Priority</label>
+                <select id="id_priority" name="priority">
+                    {% for val, label in priority_choices %}
+                    <option value="{{ val }}" {% if form_data.priority == val %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                <div class="field-error" data-error-for="priority"></div>
+            </div>
+
+            <div class="field">
+                <label for="id_category">Category</label>
+                <select id="id_category" name="category">
+                    {% for val, label in category_choices %}
+                    <option value="{{ val }}" {% if form_data.category == val %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                <div class="field-error" data-error-for="category"></div>
+            </div>
+
+            <div class="field">
+                <label for="id_assignee">Assignee</label>
+                <select id="id_assignee" name="assignee">
+                    <option value="">Unassigned</option>
+                    {% for u in users %}
+                    <option value="{{ u.id }}" {% if form_data.assignee == u.id|stringformat:"s" %}selected{% endif %}>{{ u.username }}</option>
+                    {% endfor %}
+                </select>
+                <div class="field-error" data-error-for="assignee"></div>
+            </div>
+        </div>
+
+        <div class="form-grid">
+            <div class="field">
+                <label for="id_reason_context">Why Added / Steps to Reproduce</label>
+                <textarea
+                    id="id_reason_context"
+                    name="reason_context"
+                    rows="4"
+                    placeholder="Expected vs. actual behavior, reproduction steps, and why this bug was logged..."
+                >{{ form_data.reason_context }}</textarea>
+            </div>
+
+            <div class="field">
+                <label for="id_description">Additional Description</label>
+                <textarea
+                    id="id_description"
+                    name="description"
+                    rows="4"
+                    placeholder="Optional environment or release notes..."
+                >{{ form_data.description }}</textarea>
+            </div>
+        </div>
+
+        <!-- Built-in Browser Screen Recorder + File Upload -->
+        <div class="recorder-box">
+            <div class="recorder-header">
+                <div>
+                    <div class="recorder-title">Session Video (.webm / .mp4, max {{ max_upload_size_mb }} MB) <span class="required-mark">*</span></div>
+                    <div id="recorder-status" class="muted small-text">Record screen or select a file.</div>
+                </div>
+                <div class="recorder-controls">
+                    <span id="recorder-timer" class="mono small-text tabular-nums muted" hidden>00:00</span>
+                    <button type="button" id="start-record-btn" class="btn btn-secondary btn-sm">Start Screen Recording</button>
+                    <button type="button" id="stop-record-btn" class="btn btn-danger-ghost btn-sm" hidden>Stop Recording</button>
+                </div>
+            </div>
+
+            <div class="recorder-preview-wrap" id="recorder-preview-wrap" hidden>
+                <video id="recorder-preview" class="recorder-preview" controls playsinline></video>
+            </div>
+
+            <div class="field">
+                <label for="id_video_file" class="sr-only">Video File</label>
+                <input
+                    id="id_video_file"
+                    type="file"
+                    name="video_file"
+                    accept=".webm,.mp4,video/webm,video/mp4"
+                    class="file-input"
+                >
+                <div class="field-error" data-error-for="video_file"></div>
+            </div>
+        </div>
+
+        <div class="form-section-rule"></div>
+
+        <!-- Structured Console Logs Builder -->
+        <section class="builder-section" aria-label="Console Logs Builder">
+            <div class="builder-head">
+                <div class="builder-title">Console Logs</div>
+                <button type="button" id="add-console-btn" class="btn btn-secondary btn-sm">+ Add Console Log</button>
+            </div>
+            <div id="console-rows" class="builder-rows"></div>
+            <div class="field-error" data-error-for="console_logs"></div>
+        </section>
+
+        <!-- Structured Network Logs Builder -->
+        <section class="builder-section" aria-label="Network Logs Builder">
+            <div class="builder-head">
+                <div class="builder-title">Network Logs</div>
+                <button type="button" id="add-network-btn" class="btn btn-secondary btn-sm">+ Add Network Log</button>
+            </div>
+            <div id="network-rows" class="builder-rows"></div>
+            <div class="field-error" data-error-for="network_logs"></div>
+        </section>
+
+        <!-- Structured Device Info Builder -->
+        <section class="builder-section" aria-label="Device Info Builder">
+            <div class="builder-head">
+                <div class="builder-title">Device Info</div>
+                <div class="builder-actions">
+                    <button type="button" id="autofill-device-btn" class="btn btn-ghost btn-sm">Auto-Fill My Device</button>
+                    <button type="button" id="add-device-btn" class="btn btn-secondary btn-sm">+ Add Field</button>
+                </div>
+            </div>
+            <div id="device-rows" class="builder-rows"></div>
+            <div class="field-error" data-error-for="device_info"></div>
+        </section>
+
+        <input type="hidden" id="id_console_logs" name="console_logs" value="{{ form_data.console_logs }}">
+        <input type="hidden" id="id_network_logs" name="network_logs" value="{{ form_data.network_logs }}">
+        <input type="hidden" id="id_device_info" name="device_info" value="{{ form_data.device_info }}">
+
+        <div class="form-actions">
+            <a href="{% url 'reports:dashboard' %}" class="btn btn-ghost">Cancel</a>
+            <button type="submit" id="submit-bug-btn" class="btn btn-primary">Create Bug Report</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/upload_test.js' %}" defer></script>
+{% endblock %}

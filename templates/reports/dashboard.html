@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+
+{% block title %}All Bugs | gbug{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <div class="page-head-title">
+        <h1>All Bugs</h1>
+        <span class="count-chip tabular-nums">{{ filtered_count }}</span>
+    </div>
+    <div class="page-head-controls">
+        <a href="{% url 'reports:new_report' %}" class="btn btn-primary">+ Add Bug</a>
+    </div>
+</div>
+
+<section id="bugs-table" class="bugs-section">
+    <form method="get" action="{% url 'reports:dashboard' %}" class="filter-bar surface">
+        <div class="filter-field filter-search">
+            <label for="filter-q" class="sr-only">Search title, URL, or context</label>
+            <input
+                id="filter-q"
+                type="search"
+                name="q"
+                value="{{ filters.q }}"
+                placeholder="Search title, URL, or steps..."
+            >
+        </div>
+
+        <div class="filter-field">
+            <label for="filter-status" class="sr-only">Status</label>
+            <select id="filter-status" name="status">
+                <option value="">All Statuses</option>
+                {% for val, label in status_choices %}
+                <option value="{{ val }}" {% if filters.status == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="filter-field">
+            <label for="filter-priority" class="sr-only">Priority</label>
+            <select id="filter-priority" name="priority">
+                <option value="">All Priorities</option>
+                {% for val, label in priority_choices %}
+                <option value="{{ val }}" {% if filters.priority == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="filter-field">
+            <label for="filter-reporter" class="sr-only">Reporter</label>
+            <select id="filter-reporter" name="reporter">
+                <option value="">All Reporters</option>
+                <option value="me" {% if filters.reporter == "me" %}selected{% endif %}>Reported by Me</option>
+                {% for u in users %}
+                <option value="{{ u.id }}" {% if filters.reporter == u.id|stringformat:"s" %}selected{% endif %}>{{ u.username }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="filter-field">
+            <label for="filter-assignee" class="sr-only">Assignee</label>
+            <select id="filter-assignee" name="assignee">
+                <option value="">All Assignees</option>
+                <option value="me" {% if filters.assignee == "me" %}selected{% endif %}>Assigned to Me</option>
+                <option value="unassigned" {% if filters.assignee == "unassigned" %}selected{% endif %}>Unassigned</option>
+                {% for u in users %}
+                <option value="{{ u.id }}" {% if filters.assignee == u.id|stringformat:"s" %}selected{% endif %}>{{ u.username }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-secondary">Apply</button>
+            {% if has_active_filters %}
+            <a href="{% url 'reports:dashboard' %}" class="btn btn-ghost">Reset</a>
+            {% endif %}
+        </div>
+    </form>
+
+    {% if page_obj.object_list %}
+    <div class="surface table-surface">
+        <div class="table-scroll">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Title &amp; Category</th>
+                        <th>Status</th>
+                        <th>Priority</th>
+                        <th>Reported By</th>
+                        <th>Assigned To</th>
+                        <th>Created</th>
+                        <th class="col-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for report in page_obj %}
+                    <tr>
+                        <td class="col-title">
+                            <div class="title-line">
+                                <a href="{% url 'reports:report_detail' report.id %}" class="row-title" title="{{ report.title }}">
+                                    {{ report.title }}
+                                </a>
+                                <span class="badge badge-neutral">{{ report.get_category_display }}</span>
+                            </div>
+                            <div class="row-sub mono">
+                                {% if report.has_safe_page_url %}
+                                <a href="{{ report.page_url }}" target="_blank" rel="noopener noreferrer" class="url-link" title="{{ report.page_url }}">{{ report.page_url }}</a>
+                                {% elif report.page_url %}
+                                <span>{{ report.page_url }}</span>
+                                {% else %}
+                                <span>{{ report.id }}</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td>
+                            <span class="badge badge-status-{{ report.status|lower }}">{{ report.get_status_display }}</span>
+                        </td>
+                        <td>
+                            <span class="badge badge-priority-{{ report.priority|lower }}">{{ report.get_priority_display }}</span>
+                        </td>
+                        <td class="col-user">
+                            {% if report.reporter %}
+                            <span class="user-pill">{{ report.reporter.username }}</span>
+                            {% else %}
+                            <span class="muted small-text">API Upload</span>
+                            {% endif %}
+                        </td>
+                        <td class="col-user">
+                            {% if report.assignee %}
+                            <span class="user-pill">{{ report.assignee.username }}</span>
+                            {% else %}
+                            <span class="muted small-text">Unassigned</span>
+                            {% endif %}
+                        </td>
+                        <td class="col-date mono tabular-nums">
+                            <time datetime="{{ report.created_at|date:'c' }}" title="{{ report.created_at|date:'c' }}">
+                                {{ report.created_at|date:"Y-m-d H:i" }}
+                            </time>
+                        </td>
+                        <td class="col-actions">
+                            <div class="row-actions">
+                                <a href="{% url 'reports:report_detail' report.id %}" class="btn btn-secondary btn-sm">View</a>
+                                <button
+                                    type="button"
+                                    class="btn btn-ghost btn-sm"
+                                    data-copy-url="{% url 'reports:report_detail' report.id %}"
+                                >Copy Link</button>
+                                {% if user.is_superuser or report.reporter_id == user.id %}
+                                <form
+                                    method="post"
+                                    action="{% url 'reports:report_delete' report.id %}"
+                                    class="inline-form"
+                                    data-confirm="Delete report '{{ report.title }}'? Its video file will be removed from disk."
+                                >
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-danger-ghost btn-sm">Delete</button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% if page_obj.paginator.num_pages > 1 %}
+    <nav class="pagination" aria-label="Pagination">
+        <span class="muted small-text tabular-nums">
+            Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+        </span>
+        <div class="pagination-actions">
+            {% if page_obj.has_previous %}
+            <a
+                class="btn btn-secondary btn-sm"
+                href="?page={{ page_obj.previous_page_number }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.status %}&status={{ filters.status|urlencode }}{% endif %}{% if filters.priority %}&priority={{ filters.priority|urlencode }}{% endif %}{% if filters.reporter %}&reporter={{ filters.reporter|urlencode }}{% endif %}{% if filters.assignee %}&assignee={{ filters.assignee|urlencode }}{% endif %}"
+            >Previous</a>
+            {% else %}
+            <span class="btn btn-secondary btn-sm is-disabled" aria-disabled="true">Previous</span>
+            {% endif %}
+
+            {% if page_obj.has_next %}
+            <a
+                class="btn btn-secondary btn-sm"
+                href="?page={{ page_obj.next_page_number }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}{% if filters.status %}&status={{ filters.status|urlencode }}{% endif %}{% if filters.priority %}&priority={{ filters.priority|urlencode }}{% endif %}{% if filters.reporter %}&reporter={{ filters.reporter|urlencode }}{% endif %}{% if filters.assignee %}&assignee={{ filters.assignee|urlencode }}{% endif %}"
+            >Next</a>
+            {% else %}
+            <span class="btn btn-secondary btn-sm is-disabled" aria-disabled="true">Next</span>
+            {% endif %}
+        </div>
+    </nav>
+    {% endif %}
+
+    {% else %}
+    <div class="surface empty-box">
+        {% if has_active_filters %}
+        <h2>No matching reports</h2>
+        <p class="muted">No bug reports matched your current filters. Clear filters to view all bugs.</p>
+        <a href="{% url 'reports:dashboard' %}" class="btn btn-secondary">Show all bugs</a>
+        {% else %}
+        <h2>No bug reports yet</h2>
+        <p class="muted">Send a session to <code>POST /api/upload/</code> or add one manually.</p>
+        <a href="{% url 'reports:new_report' %}" class="btn btn-primary">+ Add Bug</a>
+        {% endif %}
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

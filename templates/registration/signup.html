@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Create Account | gbug{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+
+{% block content %}
+<section class="auth-shell">
+    <div class="auth-panel">
+        <div class="auth-heading">
+            <div class="auth-brand">
+                <img src="{% static 'img/gbug-logo.png' %}" alt="gbug" width="36" height="36" class="brand-logo">
+                <span>gbug</span>
+            </div>
+            <h1>Create account</h1>
+        </div>
+
+        {% if signup_disabled %}
+        <div class="alert alert-danger" role="alert">
+            Account sign-up is currently disabled by the server administrator.
+        </div>
+        <div class="auth-footer">
+            <a href="{% url 'login' %}">Already have an account? Sign in</a>
+        </div>
+        {% else %}
+
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger" role="alert">
+            {% for error in form.non_field_errors %}
+            <div>{{ error }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <form method="post" action="{% url 'signup' %}" class="stack-form">
+            {% csrf_token %}
+
+            <div class="field">
+                <label for="id_username">Username <span class="required-mark">*</span></label>
+                <input
+                    id="id_username"
+                    type="text"
+                    name="username"
+                    value="{{ form.username.value|default:'' }}"
+                    autocomplete="username"
+                    autofocus
+                    required
+                >
+                {% if form.username.errors %}
+                <div class="field-error">{{ form.username.errors.0 }}</div>
+                {% endif %}
+            </div>
+
+            <div class="field">
+                <label for="id_email">Email <span class="muted">(optional)</span></label>
+                <input
+                    id="id_email"
+                    type="email"
+                    name="email"
+                    value="{{ form.email.value|default:'' }}"
+                    autocomplete="email"
+                >
+                {% if form.email.errors %}
+                <div class="field-error">{{ form.email.errors.0 }}</div>
+                {% endif %}
+            </div>
+
+            <div class="field">
+                <label for="id_password1">Password <span class="required-mark">*</span></label>
+                <input
+                    id="id_password1"
+                    type="password"
+                    name="password1"
+                    autocomplete="new-password"
+                    required
+                >
+                {% if form.password1.errors %}
+                <div class="field-error">{{ form.password1.errors.0 }}</div>
+                {% endif %}
+            </div>
+
+            <div class="field">
+                <label for="id_password2">Confirm password <span class="required-mark">*</span></label>
+                <input
+                    id="id_password2"
+                    type="password"
+                    name="password2"
+                    autocomplete="new-password"
+                    required
+                >
+                {% if form.password2.errors %}
+                <div class="field-error">{{ form.password2.errors.0 }}</div>
+                {% endif %}
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full">Create account</button>
+        </form>
+
+        <div class="auth-footer">
+            <a href="{% url 'login' %}">Already have an account? Sign in</a>
+        </div>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

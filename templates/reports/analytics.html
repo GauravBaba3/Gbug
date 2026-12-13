@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Analytics | gbug{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1>Analytics</h1>
+    </div>
+    <div class="page-head-controls">
+        <a href="{% url 'reports:dashboard' %}" class="btn btn-secondary">All Bugs</a>
+        <a href="{% url 'reports:new_report' %}" class="btn btn-primary">+ Add Bug</a>
+    </div>
+</div>
+
+<!-- KPI Summary Cards -->
+<section class="kpi-grid" aria-label="Bug Summary Metrics">
+    <a href="{% url 'reports:dashboard' %}" class="kpi-card">
+        <span class="kpi-label">Total Bugs</span>
+        <span class="kpi-value tabular-nums">{{ kpis.total }}</span>
+    </a>
+    <a href="{% url 'reports:dashboard' %}?status=OPEN" class="kpi-card kpi-accent-info">
+        <span class="kpi-label">Open Bugs</span>
+        <span class="kpi-value tabular-nums">{{ kpis.open }}</span>
+    </a>
+    <a href="{% url 'reports:dashboard' %}?status=IN_PROGRESS" class="kpi-card kpi-accent-warn">
+        <span class="kpi-label">In Progress</span>
+        <span class="kpi-value tabular-nums">{{ kpis.in_progress }}</span>
+    </a>
+    <a href="{% url 'reports:dashboard' %}?status=RESOLVED" class="kpi-card kpi-accent-ok">
+        <span class="kpi-label">Resolved / Closed</span>
+        <span class="kpi-value tabular-nums">{{ kpis.resolved_closed }}</span>
+    </a>
+    <a href="{% url 'reports:dashboard' %}?priority=CRITICAL" class="kpi-card kpi-accent-danger">
+        <span class="kpi-label">Critical / High</span>
+        <span class="kpi-value tabular-nums">{{ kpis.critical_high }}</span>
+    </a>
+    <a href="{% url 'reports:dashboard' %}?assignee=me" class="kpi-card">
+        <span class="kpi-label">Assigned to Me</span>
+        <span class="kpi-value tabular-nums">{{ kpis.assigned_to_me }}</span>
+    </a>
+</section>
+
+<!-- Vanilla JS SVG Analytics Charts -->
+<section class="charts-grid" aria-label="Analytics Charts">
+    <div class="surface chart-card">
+        <div class="chart-head">
+            <h2>Last 14 Days</h2>
+            <span id="chart-over-time-readout" class="muted small-text mono tabular-nums">Daily</span>
+        </div>
+        <div id="chart-over-time" class="chart-canvas"></div>
+    </div>
+
+    <div class="surface chart-card">
+        <div class="chart-head">
+            <h2>By Status</h2>
+            <span class="muted small-text tabular-nums">{{ kpis.total }} total</span>
+        </div>
+        <div id="chart-by-status" class="chart-canvas"></div>
+    </div>
+
+    <div class="surface chart-card">
+        <div class="chart-head">
+            <h2>By Priority</h2>
+        </div>
+        <div id="chart-by-priority" class="chart-canvas"></div>
+    </div>
+
+    <div class="surface chart-card">
+        <div class="chart-head">
+            <h2>Team Workload</h2>
+            <span class="muted small-text">Reported / Assigned</span>
+        </div>
+        <div id="chart-team-workload" class="chart-canvas"></div>
+    </div>
+</section>
+
+{{ analytics|json_script:"analytics-data" }}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/analytics.js' %}" defer></script>
+{% endblock %}

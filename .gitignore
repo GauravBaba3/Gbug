@@ -1,0 +1,38 @@
+# Private extension & Chrome Web Store packaging files
+extension/
+store_assets/
+*.zip
+resize_store_images.py
+# Root master logo file (processed web assets live in static/img/)
+/gbug-logo.png
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# SQLite database & local media uploads
+db.sqlite3
+db.sqlite3-journal
+db.sqlite3-wal
+db.sqlite3-shm
+media/
+
+# Python, Django build output & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+staticfiles/
+venv/
+.venv/
+env/
+*.log
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+Add-Content -Path .gitignore -Value "`n.agents/"
+.agents/

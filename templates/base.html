@@ -1,0 +1,79 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}gbug{% endblock %}</title>
+    <link rel="icon" type="image/png" href="{% static 'img/favicon.png' %}">
+    <link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}">
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=20261213">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+    {% if user.is_authenticated %}
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="topbar-left">
+                <a class="brand" href="{% url 'reports:dashboard' %}">
+                    <img src="{% static 'img/gbug-logo.png' %}" alt="gbug" width="26" height="26" class="brand-logo">
+                    <span>gbug</span>
+                </a>
+                <nav class="topbar-nav" aria-label="Primary Navigation">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}is-active{% endif %}" href="{% url 'reports:dashboard' %}">All Bugs</a>
+                    <a class="nav-link {% if request.resolver_match.url_name == 'analytics' %}is-active{% endif %}" href="{% url 'reports:analytics' %}">Analytics</a>
+                    <a class="nav-link {% if request.resolver_match.url_name == 'new_report' or request.resolver_match.url_name == 'upload_test' %}is-active{% endif %}" href="{% url 'reports:new_report' %}">Add Bug</a>
+                </nav>
+            </div>
+
+            <div class="topbar-right">
+                <div class="user-menu-wrap">
+                    <button
+                        type="button"
+                        id="user-menu-btn"
+                        class="avatar-btn"
+                        aria-haspopup="menu"
+                        aria-expanded="false"
+                        aria-controls="user-menu-dropdown"
+                        aria-label="Open account menu"
+                    >
+                        {% if nav_avatar_url %}
+                        <img src="{{ nav_avatar_url }}" alt="{{ user.username }} avatar" class="avatar-img">
+                        {% else %}
+                        <span class="avatar-initials" aria-hidden="true">{{ nav_user_initials }}</span>
+                        {% endif %}
+                    </button>
+
+                    <div id="user-menu-dropdown" class="user-menu-dropdown" role="menu" aria-labelledby="user-menu-btn" hidden>
+                        <a href="{% url 'reports:profile' %}" class="user-menu-item" role="menuitem">Profile</a>
+                        <a href="{% url 'reports:api_key_settings' %}" class="user-menu-item" role="menuitem">Settings</a>
+                        <div class="user-menu-divider" role="separator"></div>
+                        <form method="post" action="{% url 'logout' %}" class="user-menu-logout-form">
+                            {% csrf_token %}
+                            <button type="submit" class="user-menu-item user-menu-danger" role="menuitem">Logout</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+    {% endif %}
+
+    <main class="main-shell">
+        {% if messages %}
+        <div class="flash-stack" aria-live="polite">
+            {% for message in messages %}
+            <div class="flash flash-{{ message.tags|default:'info' }}" role="status">
+                <span>{{ message }}</span>
+                <button type="button" class="flash-close" data-dismiss-flash aria-label="Dismiss">&times;</button>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <script src="{% static 'js/app.js' %}" defer></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

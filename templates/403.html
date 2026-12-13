@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}Access Denied | gbug{% endblock %}
+
+{% block content %}
+<div class="surface empty-box">
+    <h1>403 &mdash; Access Denied</h1>
+    <p class="muted">You do not have permission to view or modify this resource.</p>
+    <a href="{% url 'reports:dashboard' %}" class="btn btn-secondary">Back to Dashboard</a>
+</div>
+{% endblock %}

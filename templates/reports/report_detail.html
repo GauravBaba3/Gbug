@@ -1,0 +1,316 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ report.title }} | gbug{% endblock %}
+
+{% block content %}
+<div class="report-topbar surface">
+    <div class="report-topbar-main">
+        <div class="report-summary">
+            <div class="report-crumbs">
+                <a href="{% url 'reports:dashboard' %}" class="crumb-back">
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M10 3.5L5.5 8L10 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <span>All Bugs</span>
+                </a>
+                <span class="crumb-sep">/</span>
+                <span class="mono uuid-chip">{{ report.id }}</span>
+            </div>
+
+            <div class="detail-title-row">
+                <h1>{{ report.title }}</h1>
+                <span class="badge badge-status-{{ report.status|lower }}">{{ report.get_status_display }}</span>
+                <span class="badge badge-priority-{{ report.priority|lower }}">{{ report.get_priority_display }}</span>
+                <span class="badge badge-neutral">{{ report.get_category_display }}</span>
+            </div>
+
+            <div class="meta-strip">
+                <div class="meta-pair">
+                    <span class="meta-key">Reported By</span>
+                    <span class="user-pill">
+                        {% if report.reporter %}{{ report.reporter.username }}{% else %}API Upload{% endif %}
+                    </span>
+                </div>
+                <div class="meta-pair">
+                    <span class="meta-key">Assigned To</span>
+                    <span class="user-pill">
+                        {% if report.assignee %}{{ report.assignee.username }}{% else %}Unassigned{% endif %}
+                    </span>
+                </div>
+                <div class="meta-pair">
+                    <span class="meta-key">Recorded</span>
+                    <span class="mono tabular-nums">{{ report.created_at|date:"Y-m-d H:i:s" }} UTC</span>
+                </div>
+                {% if report.page_url %}
+                <div class="meta-pair">
+                    <span class="meta-key">Page URL</span>
+                    {% if report.has_safe_page_url %}
+                    <a href="{{ report.page_url }}" target="_blank" rel="noopener noreferrer" class="url-link mono">
+                        {{ report.page_url }}
+                    </a>
+                    {% else %}
+                    <span class="mono muted">{{ report.page_url }}</span>
+                    {% endif %}
+                </div>
+                {% endif %}
+                {% if video_exists %}
+                <div class="meta-pair">
+                    <span class="meta-key">Media</span>
+                    <span class="mono tabular-nums">{{ report.video_extension|default:".webm" }} ({{ video_size_bytes|filesizeformat }})</span>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="report-actions">
+            <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                data-copy-url="{% url 'reports:report_detail' report.id %}"
+            >Copy Link</button>
+            {% if video_exists %}
+            <a
+                href="{% url 'reports:report_video' report.id %}?download=1"
+                class="btn btn-secondary btn-sm"
+                download
+            >Download Video</a>
+            {% endif %}
+            {% if can_delete %}
+            <form
+                method="post"
+                action="{% url 'reports:report_delete' report.id %}"
+                class="inline-form"
+                data-confirm="Delete this bug report permanently? The stored video file will also be deleted."
+            >
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger-ghost btn-sm">Delete</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Triage Update Bar -->
+    <form method="post" action="{% url 'reports:report_triage' report.id %}" class="triage-bar">
+        {% csrf_token %}
+        <div class="triage-field">
+            <label for="triage-status">Status</label>
+            <select id="triage-status" name="status">
+                {% for val, label in status_choices %}
+                <option value="{{ val }}" {% if report.status == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="triage-field">
+            <label for="triage-priority">Priority</label>
+            <select id="triage-priority" name="priority">
+                {% for val, label in priority_choices %}
+                <option value="{{ val }}" {% if report.priority == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="triage-field">
+            <label for="triage-category">Category</label>
+            <select id="triage-category" name="category">
+                {% for val, label in category_choices %}
+                <option value="{{ val }}" {% if report.category == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="triage-field">
+            <label for="triage-assignee">Assignee</label>
+            <select id="triage-assignee" name="assignee">
+                <option value="">Unassigned</option>
+                {% for u in users %}
+                <option value="{{ u.id }}" {% if report.assignee_id == u.id %}selected{% endif %}>{{ u.username }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm triage-save-btn">Update Triage</button>
+    </form>
+
+    {% if report.reason_context or report.description %}
+    <div class="context-grid">
+        {% if report.reason_context %}
+        <div class="context-box">
+            <div class="context-title">Why Added / Steps to Reproduce</div>
+            <div class="context-body">{{ report.reason_context }}</div>
+        </div>
+        {% endif %}
+        {% if report.description %}
+        <div class="context-box">
+            <div class="context-title">Additional Notes</div>
+            <div class="context-body">{{ report.description }}</div>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+
+<div class="workbench">
+    <section class="pane pane-video" aria-label="Session Video Player">
+        <div class="pane-bar">
+            <span class="pane-title">Session video</span>
+            <span class="mime-chip mono">{{ report.video_content_type }}</span>
+        </div>
+        <div class="video-frame">
+            {% if video_exists %}
+            <video
+                id="report-video-player"
+                class="video-player"
+                controls
+                preload="metadata"
+                playsinline
+                src="{% url 'reports:report_video' report.id %}"
+            >
+                Your browser does not support HTML5 video playback.
+            </video>
+            {% else %}
+            <div class="empty-inline">
+                <p class="muted">Recording file is missing from storage.</p>
+            </div>
+            {% endif %}
+        </div>
+    </section>
+
+    <section class="pane pane-inspector" data-active-tab="{{ active_tab }}" aria-label="Diagnostic Inspector">
+        <div class="inspector-tabs" role="tablist">
+            <button
+                type="button"
+                class="tab-btn {% if active_tab == 'console' %}is-active{% endif %}"
+                role="tab"
+                aria-selected="{% if active_tab == 'console' %}true{% else %}false{% endif %}"
+                aria-controls="tab-console"
+                data-tab="console"
+            >
+                <span>Console</span>
+                <span class="tab-count tabular-nums">{{ console_count }}</span>
+            </button>
+            <button
+                type="button"
+                class="tab-btn {% if active_tab == 'network' %}is-active{% endif %}"
+                role="tab"
+                aria-selected="{% if active_tab == 'network' %}true{% else %}false{% endif %}"
+                aria-controls="tab-network"
+                data-tab="network"
+            >
+                <span>Network</span>
+                <span class="tab-count tabular-nums">{{ network_count }}</span>
+            </button>
+            <button
+                type="button"
+                class="tab-btn {% if active_tab == 'device' %}is-active{% endif %}"
+                role="tab"
+                aria-selected="{% if active_tab == 'device' %}true{% else %}false{% endif %}"
+                aria-controls="tab-device"
+                data-tab="device"
+            >
+                <span>Device</span>
+                <span class="tab-count tabular-nums">{{ device_count }}</span>
+            </button>
+            <button
+                type="button"
+                class="tab-btn {% if active_tab == 'activity' %}is-active{% endif %}"
+                role="tab"
+                aria-selected="{% if active_tab == 'activity' %}true{% else %}false{% endif %}"
+                aria-controls="tab-activity"
+                data-tab="activity"
+            >
+                <span>Comments &amp; Activity</span>
+                <span class="tab-count tabular-nums">{{ activity_tab_count }}</span>
+            </button>
+        </div>
+
+        <div id="tab-console" class="tab-panel {% if active_tab == 'console' %}is-active{% endif %}" role="tabpanel" {% if active_tab != 'console' %}hidden{% endif %}>
+            <div class="subbar">
+                <div class="segmented" role="group" aria-label="Filter console logs">
+                    <button type="button" class="filter-btn is-active" data-console-filter="all">All</button>
+                    <button type="button" class="filter-btn" data-console-filter="error">Errors</button>
+                    <button type="button" class="filter-btn" data-console-filter="warn">Warnings</button>
+                </div>
+                <span id="console-showing-count" class="muted mono small-text tabular-nums"></span>
+            </div>
+            <div id="console-logs-container" class="inspector-scroll"></div>
+        </div>
+
+        <div id="tab-network" class="tab-panel {% if active_tab == 'network' %}is-active{% endif %}" role="tabpanel" {% if active_tab != 'network' %}hidden{% endif %}>
+            <div class="subbar">
+                <span class="muted small-text">Select a request to inspect scrubbed headers and payloads</span>
+            </div>
+            <div id="network-logs-container" class="inspector-scroll"></div>
+        </div>
+
+        <div id="tab-device" class="tab-panel {% if active_tab == 'device' %}is-active{% endif %}" role="tabpanel" {% if active_tab != 'device' %}hidden{% endif %}>
+            <div id="device-info-container" class="inspector-scroll"></div>
+        </div>
+
+        <div id="tab-activity" class="tab-panel {% if active_tab == 'activity' %}is-active{% endif %}" role="tabpanel" {% if active_tab != 'activity' %}hidden{% endif %}>
+            <div class="inspector-scroll activity-panel">
+                <form method="post" action="{% url 'reports:report_comment' report.id %}" class="comment-form">
+                    {% csrf_token %}
+                    <label for="id_comment_body" class="sr-only">Add a comment</label>
+                    <textarea
+                        id="id_comment_body"
+                        name="body"
+                        rows="3"
+                        placeholder="Leave a triage note, root cause, or fix verification..."
+                        required
+                    ></textarea>
+                    <div class="comment-form-footer">
+                        <button type="submit" class="btn btn-primary btn-sm">Post Comment</button>
+                    </div>
+                </form>
+
+                <div class="activity-section">
+                    <div class="activity-section-title">Discussion ({{ comments|length }})</div>
+                    {% if comments %}
+                    <div class="comment-list">
+                        {% for comment in comments %}
+                        <article class="comment-item">
+                            <div class="comment-meta">
+                                <span class="user-pill">
+                                    {% if comment.author %}{{ comment.author.username }}{% else %}Deleted user{% endif %}
+                                </span>
+                                <span class="mono muted small-text tabular-nums">{{ comment.created_at|date:"Y-m-d H:i" }} UTC</span>
+                            </div>
+                            <p class="comment-body">{{ comment.body }}</p>
+                        </article>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p class="muted small-text empty-pad">No comments yet.</p>
+                    {% endif %}
+                </div>
+
+                <div class="activity-section">
+                    <div class="activity-section-title">Audit Trail ({{ activities|length }})</div>
+                    {% if activities %}
+                    <ul class="activity-list">
+                        {% for item in activities %}
+                        <li class="activity-item">
+                            <span class="activity-dot" aria-hidden="true"></span>
+                            <div class="activity-content">
+                                <span class="activity-actor">{% if item.actor %}{{ item.actor.username }}{% else %}API / System{% endif %}</span>
+                                <span class="activity-action">{{ item.action }}</span>
+                            </div>
+                            <span class="mono muted small-text tabular-nums">{{ item.created_at|date:"Y-m-d H:i" }}</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <p class="muted small-text empty-pad">No recorded activity.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+
+{{ report.console_logs|json_script:"console-logs-data" }}
+{{ report.network_logs|json_script:"network-logs-data" }}
+{{ report.device_info|json_script:"device-info-data" }}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/viewer.js' %}" defer></script>
+{% endblock %}
