@@ -4,18 +4,18 @@
 
 # gbug
 
-**gbug** is a lightweight, self-hosted bug reporting and session recording server built with Python, Django, and SQLite. It lets developers and QA teams capture screen recordings, browser console logs, and network telemetry directly from the official Chrome Extension into a private server they own and control.
+**gbug** is a lightweight, self-hosted bug reporting and session recording server built with Python, Django, and SQLite. It captures screen recordings, console logs, and network telemetry from the official Chrome Extension straight into a private server you own and control.
 
-The Django web server in this repository is open-source and runs on your own machine or cloud server, while the **gbug** Chrome Extension is installed separately from the Chrome Web Store and connects to your server with a personal API key.
+The Django backend in this repository is open-source and self-hosted, while the **gbug** Chrome Extension is installed separately from the Chrome Web Store and connects to your server using a personal API key.
 
 ## Key Features
 
-- **Session Recording:** Records `.webm` (or uploaded `.mp4`) screen captures alongside a split-screen video player and timeline metadata.
-- **Console & Network Capture:** Automatically captures browser console logs (`log`, `warn`, `error`) and `fetch`/`XHR` network requests, while scrubbing sensitive keys (passwords, cookies, API keys, Bearer tokens) into `[REDACTED]` on the server.
-- **All Bugs & Analytics Views:** Separates searchable bug triage (`/` **All Bugs**) from project health KPIs and SVG charts (`/analytics/` **Analytics**), plus role-based visibility (`Superuser` vs `Member`).
-- **Team Assignment:** Assign bugs directly from the Chrome Extension (`Assign To`) or during web triage, complete with comments and an audit trail (`BugActivity`).
-- **Personal API Keys:** Generates per-user upload keys (`bv_...`) that are displayed once and stored strictly as SHA-256 hashes with configurable expiration and hourly rate limits.
-- **Self-Hosted Privacy:** Zero Docker required, zero external chart/UI CDNs, and all recordings stay on your own disk (`media/`) and SQLite database (`db.sqlite3`).
+- **Session Recording:** Records `.webm` (or uploaded `.mp4`) screen video paired with a split-screen playback viewer.
+- **Console & Network Capture:** Captures console logs (`log`, `warn`, `error`) and `fetch`/`XHR` requests, automatically replacing secrets (passwords, cookies, API keys, Bearer tokens) with `[REDACTED]`.
+- **All Bugs & Analytics Views:** Separates searchable triage (`/` **All Bugs**) from KPI cards and self-hosted SVG charts (`/analytics/` **Analytics**), with `Superuser` and `Member` access control.
+- **Team Assignment:** Assign reports to teammates directly from the Chrome Extension (`Assign To`) or during triage, with comments and a chronological audit trail.
+- **Personal API Keys:** Generates write-only per-user upload keys (`bv_...`) shown once and stored strictly as SHA-256 hashes with expiry and hourly rate limits.
+- **Self-Hosted Privacy:** No Docker, no build step, and no external UI/chart CDNs—everything lives on your disk (`media/` and `db.sqlite3`).
 
 ---
 
@@ -33,29 +33,17 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    S1["1. Clone Code"] --> S2["2. Run Migrations & Server"]
-    S2 --> S3["3. Create Account & API Key"]
-    S3 --> S4["4. Install Chrome Extension"]
-    S4 --> S5["5. Start Reporting Bugs"]
+    S1["1. Clone Repo"] --> S2["2. Run setup.sh"]
+    S2 --> S3["3. Run start.sh"]
+    S3 --> S4["4. Create Account & API Key"]
+    S4 --> S5["5. Connect Chrome Extension"]
 ```
-
-| Stage | Goal | Where |
-|---|---|---|
-| 1. Clone Code | Download `gbug`, create virtual env, install packages, set `.env` | Terminal |
-| 2. Run Migrations & Server | Initialize SQLite tables and start Django on port `8000` | Terminal |
-| 3. Create Account & API Key | Register at `/signup/` and generate a key in **Settings -> API Key** | `http://127.0.0.1:8000` |
-| 4. Install Chrome Extension | Add **gbug** from the Chrome Web Store and paste Server URL + Key | Google Chrome |
-| 5. Start Reporting Bugs | Record any browser tab and review reports in **All Bugs** & **Analytics** | Extension + Web App |
 
 ---
 
-## Step-by-Step Local Setup Guide
+## Quick Start (3 Steps)
 
-### Prerequisites
-
-- **Python 3.10+:** Runs the Django backend and local management commands.
-- **Git:** Downloads the `gbug` source code cleanly and keeps updates simple.
-- **Google Chrome:** Runs the official **gbug** browser extension used to record tabs and send bug reports.
+**Prerequisites:** Python 3.10+, Git (includes **Git Bash** on Windows for running `.sh` scripts), and Google Chrome.
 
 ### Step 1 — Clone the repository
 
@@ -64,161 +52,130 @@ git clone <your-repo-url> gbug
 cd gbug
 ```
 
-**Why this step matters:** It downloads the `gbug` server files onto your computer and moves your terminal inside the project folder so every command below finds `manage.py` and `requirements.txt`.
+**Why this step matters:** It downloads the `gbug` source code and moves your terminal into the project root so the setup and start scripts find `manage.py` and `requirements.txt`.
 
-### Step 2 — Create and activate a virtual environment
+### Step 2 — Run `./setup.sh`
 
-**Windows (PowerShell):**
+*Windows users: run this in **Git Bash** (installed alongside Git).*
+
+```bash
+chmod +x setup.sh start.sh && ./setup.sh
+```
+
+`setup.sh` automatically checks `python3`/`pip`, creates `venv/`, installs packages from `requirements.txt`, copies `.env.example` to `.env` with generated random `SECRET_KEY` and `UPLOAD_API_KEY` values (if `.env` does not exist yet), creates `media/`, runs database migrations and `collectstatic`, and prompts to create an initial superuser.
+
+**Why this step matters:** Running `./setup.sh` sets up your isolated Python environment, secrets, database tables, and admin account in one command so you do not have to configure each piece by hand.
+
+### Step 3 — Run `./start.sh`
+
+For local testing—and **required on Windows**, since Gunicorn only runs on Linux/macOS—open `.env` and set `DEBUG=True` before starting.
+
+```bash
+./start.sh
+```
+
+`start.sh` loads `.env`, activates `venv/`, verifies database migrations (`python manage.py migrate --noinput`), and starts Django's development server on `0.0.0.0:8000` when `DEBUG=True`, or **Gunicorn** (`3` workers on `0.0.0.0:8000`) when `DEBUG=False` on Linux/macOS. Once running, open [http://127.0.0.1:8000](http://127.0.0.1:8000) in Chrome.
+
+**Why this step matters:** `./start.sh` boots the live web server and API on port `8000` so both your browser dashboard and the Chrome Extension can reach it.
+
+<details>
+<summary>Manual Setup (Windows PowerShell / Without Shell Scripts)</summary>
+
+If you prefer not to run `.sh` scripts in Git Bash, run these steps manually:
 
 ```powershell
+# 1. Create and activate virtual environment (Windows PowerShell)
 python -m venv venv
 .\venv\Scripts\Activate.ps1
-```
 
-*(If PowerShell blocks script execution once, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` and activate again.)*
+# macOS / Linux equivalent:
+# python3 -m venv venv && source venv/bin/activate
 
-**macOS / Linux:**
-
-```bash
-python3 -m venv venv
-source venv/bin/activate
-```
-
-**Why this step matters:** A virtual environment gives `gbug` its own isolated folder for Python packages so installing dependencies does not conflict with other projects or system Python tools.
-
-### Step 3 — Install dependencies
-
-```bash
+# 2. Install Python dependencies
 pip install -r requirements.txt
-```
 
-**Why this step matters:** It installs Django, `django-cors-headers`, `python-dotenv`, and `gunicorn` listed in `requirements.txt`; without them, the web server cannot start or accept extension uploads.
-
-### Step 4 — Configure environment variables
-
-Copy `.env.example` to `.env`:
-
-**Windows (PowerShell):**
-
-```powershell
+# 3. Create .env from .env.example (macOS/Linux: cp .env.example .env)
 Copy-Item .env.example .env
 ```
 
-**macOS / Linux:**
+Generate a `SECRET_KEY`, open `.env`, set `SECRET_KEY=<generated-key>` and `DEBUG=True`, and confirm `CORS_ALLOWED_ORIGINS=chrome-extension://enhbmapedofhcikfblfofbeglicmiahe`:
 
-```bash
-cp .env.example .env
-```
-
-Generate a random signing key and paste it as `SECRET_KEY=` inside `.env`:
-
-```bash
+```powershell
 python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-Key settings in `.env`:
-
-- `SECRET_KEY` — Cryptographic key Django uses to sign login sessions and CSRF tokens.
-- `CORS_ALLOWED_ORIGINS=chrome-extension://enhbmapedofhcikfblfofbeglicmiahe` — Tells your server to accept uploads from the official **gbug** Chrome Web Store extension.
-- `DEBUG=True` *(recommended locally; keep `DEBUG=False` in production)*.
-
-**Why this step matters:** Keeping secrets in `.env` prevents exposing private keys in source code, and setting `CORS_ALLOWED_ORIGINS=chrome-extension://enhbmapedofhcikfblfofbeglicmiahe` stops Chrome from blocking uploads from the extension to your server.
-
-### Step 5 — Prepare the database
-
-```bash
+```powershell
+# 4. Initialize SQLite database and static files
 python manage.py makemigrations
 python manage.py migrate
-```
+python manage.py collectstatic --noinput
 
-**Why this step matters:** This creates the local `db.sqlite3` database and builds the tables for users, bug reports, comments, activity history, and hashed API keys; skipping it causes database errors when opening the site.
-
-### Step 6 — Start the server
-
-```bash
+# 5. Start the local server
 python manage.py runserver
 ```
 
-Then open [http://127.0.0.1:8000](http://127.0.0.1:8000) in Google Chrome.
-
-*(On Linux/macOS servers, you can alternatively run `chmod +x setup.sh start.sh && ./setup.sh` followed by `./start.sh` to automate Steps 2–6 and run Gunicorn when `DEBUG=False`.)*
-
-**Why this step matters:** It starts the local Django web server so your browser and Chrome extension have a live address (`http://127.0.0.1:8000`) to communicate with.
+</details>
 
 ---
 
-## Account, API Key & Chrome Extension Setup
+## Connect the Chrome Extension
 
-### Step 7 — Create your account
+### Step 4 — Sign in or create an account
 
-1. Open [http://127.0.0.1:8000](http://127.0.0.1:8000) in Chrome.
-2. Click **Create an account** (`/signup/`).
-3. Enter a username, optional email, and password, then submit to sign in automatically.
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000) in Google Chrome. Sign in with the superuser you created during `./setup.sh`, or click **Create an account** (`/signup/`) to register a member account.
 
-**Why this step matters:** Creating a user account gives you access to the web dashboard and ensures every bug report you capture or receive is linked to your identity with proper access control.
+**Why this step matters:** Your account unlocks the web dashboard and ensures every bug you report or receive is tied to your user profile with proper permissions.
 
-### Step 8 — Generate your Personal API Key
+### Step 5 — Generate your Personal API Key
 
-1. Click your circular profile avatar in the top-right navigation bar.
-2. Select **Settings** (`/settings/api-key/`).
-3. Stay on the **API Key** tab, enter an optional device label, and click **Generate API Key**.
-4. Click **Copy Key** right away—for security, the raw token (`bv_...`) is displayed only once and stored as a SHA-256 hash.
+1. Click your circular profile avatar in the top-right corner and choose **Settings** (`/settings/api-key/`).
+2. On the **API Key** tab, enter an optional device name and click **Generate API Key**.
+3. Click **Copy Key** immediately—your raw key (`bv_...`) is displayed once and stored strictly as a SHA-256 hash.
 
-**Why this step matters:** Your Personal API Key proves to your server that incoming extension uploads belong to your account without needing your password or sharing browser cookies.
+**Why this step matters:** Your Personal API Key authenticates uploads from the Chrome Extension to your server safely without exposing your password.
 
-### Step 9 — Install the official gbug Chrome Extension
+### Step 6 — Install the official gbug Chrome Extension
 
-Install **gbug** directly from the Chrome Web Store:
+Add **gbug** directly from the [Chrome Web Store](https://chromewebstore.google.com/detail/gbug/enhbmapedofhcikfblfofbeglicmiahe) (`https://chromewebstore.google.com/detail/gbug/enhbmapedofhcikfblfofbeglicmiahe`). You do not need to unpack or build any extension source code.
 
-- [Chrome Web Store — gbug](https://chromewebstore.google.com/detail/gbug/enhbmapedofhcikfblfofbeglicmiahe) (`https://chromewebstore.google.com/detail/gbug/enhbmapedofhcikfblfofbeglicmiahe`)
+**Why this step matters:** Installing the published Web Store extension ensures you run the verified client matching extension ID `enhbmapedofhcikfblfofbeglicmiahe`, which `.env.example` already authorizes via `CORS_ALLOWED_ORIGINS`.
 
-You do not need to download extension source code, build assets, or load unpacked folders in Developer Mode.
+### Step 7 — Enter Server URL & API Key
 
-**Why this step matters:** Installing the published Chrome Web Store package ensures you run the verified extension tied to ID `enhbmapedofhcikfblfofbeglicmiahe`, matching your server's CORS rule automatically.
+1. Click the **gbug** icon in Chrome's toolbar and open **Settings**.
+2. Enter your **Server URL** (`http://127.0.0.1:8000` locally, or `https://bugs.yourdomain.com` in production) and paste your **Personal API Key**.
+3. Click **Save Settings**.
 
-### Step 10 — Connect the Extension to your Server
+**Why this step matters:** Because your server is self-hosted, the extension needs your server address and personal key so bug reports go straight to your own server and nobody else's.
 
-1. Click the **gbug** icon in Chrome's toolbar.
-2. Click **Settings** in the top-right corner of the extension window.
-3. Enter your **Server URL** (e.g., `http://127.0.0.1:8000` locally, or `https://bugs.yourdomain.com` when hosted).
-4. Paste your **Personal API Key** from Step 8 and click **Save Settings**.
+### Step 8 — Record & Submit a Bug
 
-**Why this step matters:** Because `gbug` is self-hosted, the extension needs to know your server address and secret API key so recordings are sent to your private database instead of any third-party service.
+1. Open the tab you want to test, click **Start Recording** in the **gbug** extension window, and reproduce the bug.
+2. Click **Stop Recording**.
+3. Fill in **Title**, **Priority**, **Category**, **Assign To** (optional teammate), and **Why Added / Steps to Reproduce**, then click **Upload Bug Report**.
+4. View the saved session video and telemetry in **All Bugs** (`/`) and updated charts in **Analytics** (`/analytics/`).
 
-### Step 11 — Record and Submit Your First Bug
-
-1. Switch to the browser tab you want to test and click **Start Recording** in the **gbug** window.
-2. Reproduce the bug on the page while **gbug** records screen video, console output, and network calls.
-3. Click **Stop Recording**.
-4. Fill in **Title**, **Priority**, **Category**, **Assign To** (optional teammate), and **Why Added / Steps to Reproduce**, then click **Upload Bug Report**.
-5. Click **Open Bug Report** or browse **All Bugs** (`/`) and **Analytics** (`/analytics/`) on your server to inspect the playback, logs, and charts.
-
-**Why this step matters:** Uploading bundles the video, sanitized logs, device metadata, and assignee into one shareable report so developers immediately see what happened and update **All Bugs** and **Analytics** without back-and-forth screenshots.
+**Why this step matters:** Uploading packages the screen video, scrubbed console/network logs, and assignee into one bug report, removing guesswork when debugging.
 
 ---
 
 ## Troubleshooting & Production Notes
 
-### Common Issues
+### Troubleshooting
 
-| Symptom | Likely Cause | Fix |
+| Symptom | Cause | Fix |
 |---|---|---|
-| CORS or network error when clicking **Upload Bug Report** or loading **Assign To** | Extension origin is missing from `.env` or server wasn't restarted | Set `CORS_ALLOWED_ORIGINS=chrome-extension://enhbmapedofhcikfblfofbeglicmiahe` in `.env` and restart `runserver` / `./start.sh`. |
-| `401 Unauthorized` response | Wrong, expired, or revoked API key | Open **Settings -> API Key** (`/settings/api-key/`), click **Regenerate**, and paste the new key in the extension. |
-| Extension says server is unreachable | Server is stopped or URL/port mismatches | Confirm `python manage.py runserver` (or `./start.sh`) is running and verify the exact `http://` or `https://` Server URL without extra path suffixes. |
-| `429 Too Many Requests` | Hourly upload rate limit hit | Wait for the current hour window to reset or raise `UPLOAD_RATE_LIMIT_PER_HOUR` in `.env` (default `20`). |
-| `413 Payload Too Large` | Recording exceeds maximum file size | Increase `MAX_UPLOAD_SIZE_MB` in `.env` (default `50` MB) and adjust your reverse proxy body size limit if deployed. |
+| Gunicorn error on Windows (`No module named 'fcntl'`) when running `./start.sh` | `DEBUG=False` starts Gunicorn, which only runs on Linux/macOS | Open `.env`, set `DEBUG=True`, and re-run `./start.sh` in Git Bash (or use `python manage.py runserver`). |
+| CORS or network error on upload / loading **Assign To** | Extension origin missing in `.env` or server not restarted after editing `.env` | Confirm `CORS_ALLOWED_ORIGINS=chrome-extension://enhbmapedofhcikfblfofbeglicmiahe` in `.env` and restart `./start.sh`. |
+| `401 Unauthorized` response | Invalid, revoked, or expired key (`API_KEY_EXPIRY_DAYS`) | Open **Settings -> API Key** (`/settings/api-key/`), click **Regenerate**, and update the key in the extension. |
+| Server not reachable | `./start.sh` is stopped or **Server URL** has a wrong port/scheme | Ensure the server is running and **Server URL** matches (e.g., `http://127.0.0.1:8000`). |
+| `429 Too Many Requests` / `413 Payload Too Large` | Hourly rate limit (`UPLOAD_RATE_LIMIT_PER_HOUR`, default `20`) or size cap (`MAX_UPLOAD_SIZE_MB`, default `50`) reached | Increase the limit in `.env` (and reverse proxy upload limit if applicable) and restart `./start.sh`. |
 
-### Production Deployment Notes
+### Production Notes
 
-When moving from `http://127.0.0.1:8000` to a public server:
-
-- Set `DEBUG=False` and `ALLOWED_HOSTS=bugs.yourdomain.com` in `.env`.
-- Run `python manage.py collectstatic --noinput` before starting Gunicorn (`./start.sh`).
-- Place **Caddy** or **Nginx** in front of port `8000` to serve HTTPS, and set `USE_HTTPS=True` in `.env` so session/CSRF cookies remain `Secure`.
-- Set `ALLOW_SIGNUP=False` in `.env` if you want to restrict new public account registration after onboarding your team.
-- Schedule old report cleanup via cron (`python manage.py cleanup_old_reports`, using `RETENTION_DAYS` from `.env`, default `30`).
-- Run the automated test suite anytime with `python manage.py test -v 2` (or `SECRET_KEY=test-secret python manage.py test -v 2` if no `.env` is present).
+- **Server Deployment (Linux/macOS):** Keep `DEBUG=False` so `./start.sh` runs Gunicorn (`3` workers), set `ALLOWED_HOSTS=bugs.yourdomain.com`, and serve HTTPS through **Caddy** or **Nginx** with `USE_HTTPS=True` in `.env`.
+- **Optional Controls in `.env`:** Set `ALLOW_SIGNUP=False` to disable public `/signup/` registration for private teams; configure `RETENTION_DAYS` (`30` default) and run `python manage.py cleanup_old_reports` on a cron schedule to prune old reports and disk videos.
+- **Run Tests:** Run `python manage.py test -v 2` inside `venv/` to verify the application test suite.
 
 ---
 
